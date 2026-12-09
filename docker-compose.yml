@@ -1,0 +1,25 @@
+# Base PostgreSQL du poste Super Administrateur (seul poste qui a besoin de Docker).
+#
+# Le port publié sur l'ordinateur est DB_PORT (5433 par défaut) : on évite ainsi le 5432,
+# souvent déjà pris par un PostgreSQL installé sur Windows ou réservé par Hyper-V.
+# Le même DB_PORT (fichier .env) est lu par l'application : les deux ne peuvent plus diverger.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: flotv-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-flotv}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flotv_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-flotv}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"   # joignable uniquement depuis ce poste : les clients passent par l'API
+    volumes:
+      - flotv_data:/var/lib/postgresql/data
+      # Exécuté une seule fois, à la création du volume (base vide). Rejouer : docker compose down -v
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-flotv} -d ${POSTGRES_DB:-flotv}"]
+      interval: 5s
+      retries: 10
+volumes:
+  flotv_data:
